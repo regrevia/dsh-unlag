@@ -211,6 +211,29 @@ window.__ModuleLoader__.load({
      * has not answered by then is answered here, in words that describe the page still on screen.
      */
     const PRESS_DEADLINE_MS = 45000; // ui-copy-ignore
+    /**
+     * How long one read of a still-applying update waits before the next one. Eighteen of these
+     * follow the first three tries, so this pace is what a slow update is read through with; the
+     * press still has to end inside its own bound, so the pace is held inside the time the bound
+     * leaves after one full read of the plugin. A page that needs a different pace sets
+     * `__DSH_UNLAG_SLOW_POLL_MS__` (the page-side name of DSH_UNLAG_SLOW_POLL_MS) before pressing:
+     * slower than the ceiling and the bound answers first, which is the wait thrown away. One more
+     * step of the tail stays in reserve past the last read, so the bound is still the one that
+     * answers rather than the read that came due at the same moment.
+     */
+    const SLOW_POLL_MS = slowPollMs(); // ui-copy-ignore
+    function slowPollMs() {
+      /** What a slow update has landed with since this reached people. */
+      const SHIPPED_POLL_MS = 1400; // ui-copy-ignore
+      /** The three waits before the tail, which the tail's own pace does not move. */
+      const FIRST_WAITS_MS = 500 + 1200 + 2500; // ui-copy-ignore
+      const TAIL_TRIES = 18; // ui-copy-ignore
+      const FLOOR_POLL_MS = 200; // ui-copy-ignore
+      const ceiling = Math.floor((PRESS_DEADLINE_MS - HOST_TIMEOUT_MS - FIRST_WAITS_MS) / (TAIL_TRIES + 1)); // ui-copy-ignore
+      const set = Number(window.__DSH_UNLAG_SLOW_POLL_MS__ ?? ''); // ui-copy-ignore
+      if (!Number.isFinite(set) || set <= 0) return Math.min(SHIPPED_POLL_MS, ceiling);
+      return Math.min(Math.max(set, FLOOR_POLL_MS), ceiling);
+    }
     function withTimeout(promise, ms = HOST_TIMEOUT_MS) {
       let id = null;
       const timer = new Promise((_resolve, reject) => {
@@ -811,8 +834,10 @@ window.__ModuleLoader__.load({
      */
     async function settledOperation(id, requestId = null) {
       if (typeof id !== 'number' && typeof requestId !== 'string') return null;
-      // 29.4s of polling plus one 12s host read still fits the 45s press deadline. // ui-copy-ignore
-      for (const wait of [500, 1200, 2500, ...Array(18).fill(1400)]) { // ui-copy-ignore
+      // The three opening waits plus eighteen at SLOW_POLL_MS, then one full status read: the sum
+      // stays inside the press deadline by construction, with one step of the tail still to spare,
+      // which is what the pace is clamped against.
+      for (const wait of [500, 1200, 2500, ...Array(18).fill(SLOW_POLL_MS)]) { // ui-copy-ignore
         await new Promise((resolve) => setTimeout(resolve, wait));
         try {
           const response = await withTimeout(fetch(`${HOST_BASE}/state`, { cache: 'no-store', credentials: 'same-origin' }));

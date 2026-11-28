@@ -751,6 +751,31 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     check('and nothing writes to the unmounted page', page.instance().lateUpdates === late, `${late} -> ${page.instance().lateUpdates}`)
   }
 
+  // An open menu is the only thing on the page that listens: two handlers on the document and one
+  // on the window, each holding a closure over a page that a rebuild is about to drop. Counted
+  // through what was added and removed, so a handler left registered is visible as a balance and
+  // not as a comment saying the cleanup exists.
+  {
+    const page = await stablePage()
+    await page.rightClick()
+    const openDocument = page.listenerBalance('document')
+    const openWindow = page.listenerBalance('window')
+    check('an open menu listens on the document and the window', openDocument === 2 && openWindow === 1, `${openDocument}/${openWindow}`)
+    page.unmount()
+    const leftDocument = page.listenerBalance('document')
+    const leftWindow = page.listenerBalance('window')
+    const leftTimers = page.timerCount()
+    check(
+      'nothing is left listening or waiting after the page goes',
+      leftDocument === 0 && leftWindow === 0 && leftTimers === 0,
+      `listeners ${leftDocument}/${leftWindow} timers ${leftTimers}`,
+    )
+    page.outsideClick()
+    page.escape()
+    page.blur()
+    check('and the handlers a dead page removed are really gone', page.errors.length === 0, String(page.errors[0] ?? ''))
+  }
+
   console.log(out.join('\n'))
   process.exit(process.exitCode ?? 0)
 

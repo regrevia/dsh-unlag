@@ -61,7 +61,7 @@ function show(tree) {
 
 // `documentAnswers` stands for the page the press is about to enter: a rebuild walks into that
 // address, so a fake app has to say whether a page really comes up there.
-function harnessWith(sourceText, { settings = { plugins: true, page: true }, reload = { status: 'done' }, scripts = {}, openWindow = false, brokenSelector = false, stamp = '0', hold, answers = null, reportAnswers = [], lateOperation = null, revAfterReload, codeAfterReload, bootRows = rows, storageThrows = false, dispatchThrows = false, activeThrows = false, draftImages = 0, draftFiles = 0, conversation = null, sessions = null, language = 'en-US', href, switchAnswer = 'done', switchDelay = 0, stampInStore = false, verifyAnswer = { status: 'ok' }, documentAnswers = true, documentLang = null, browserLanguages = null, rebuiltMark = null, pageHtml = null, userAgent = 'Mozilla/5.0 (Macintosh) Electron/44.7.0', desktopBridge = true } = {}) {
+function harnessWith(sourceText, { settings = { plugins: true, page: true }, reload = { status: 'done' }, scripts = {}, openWindow = false, brokenSelector = false, stamp = '0', hold, answers = null, reportAnswers = [], lateOperation = null, revAfterReload, codeAfterReload, bootRows = rows, storageThrows = false, dispatchThrows = false, activeThrows = false, draftImages = 0, draftFiles = 0, conversation = null, sessions = null, language = 'en-US', href, switchAnswer = 'done', switchDelay = 0, stampInStore = false, verifyAnswer = { status: 'ok' }, documentAnswers = true, documentLang = null, browserLanguages = null, rebuiltMark = null, pageHtml = null, userAgent = 'Mozilla/5.0 (Macintosh) Electron/44.7.0', desktopBridge = true, manualFromMs = 6000, holdStateAfterReload = false, pageSlowPollMs = null } = {}) {
   const requests = []
   const navigations = []
   const current = { rev: graph.rev, code: 'c1' }
@@ -83,6 +83,9 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
     if (path.startsWith('/dsh-unlag/state')) {
       switchLog.push({ what: 'state' })
       if (settings === null) return new Response('', { status: 503 })
+      // A read of the update that never comes back: the press waits out its own bound on it, which
+      // is the only way the bound a whole press has can be reached with the press still working.
+      if (holdStateAfterReload && replaced) return new Promise(() => {})
       // A page reads this before, during and after a press: a case that changes what the host says
       // over time queues the answers it wants in order, and later reads fall back to the switches.
       const operation = replaced && lateOperation !== null
@@ -151,6 +154,11 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
     if (answer === undefined) return new Response('', { status: 404 })
     return new Response(body, { status: 200, headers: { 'content-type': 'text/javascript' } })
   }
+  // Both the page and its document are asked to watch the same kinds of things; each add is
+  // recorded with its removal so a finished press can be asked whether anything was left behind.
+  const listenerLog = []
+  const watch = (scope) => (type) => { listenerLog.push({ scope, type, op: 'add' }) }
+  const unwatch = (scope) => (type) => { listenerLog.push({ scope, type, op: 'remove' }) }
   const document = {
     documentElement: { lang: documentLang ?? '' },
     get activeElement() {
@@ -168,8 +176,8 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
       if (String(selector).includes('input[type="file"]')) return Array.from({ length: draftFiles }, () => ({ files: { length: 1 } }))
       return []
     },
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: watch('document'),
+    removeEventListener: unwatch('document'),
   }
   const store = new Map()
   // `stamp` alone models a stamp that is always there (a press this document already made). A page
@@ -184,6 +192,8 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
     dshDesktopBoot: desktopBridge ? { ready: async () => ({ injections: bootRows }) } : undefined,
     sessionStorage: { getItem: (key) => (store.has(key) ? store.get(key) : stampInStore ? '0' : stamp), setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) },
     location,
+    addEventListener: watch('window'),
+    removeEventListener: unwatch('window'),
     dispatchEvent: (event) => {
       // A page whose event hub is broken throws where a listener would have run. That must hold the
       // rebuild with the page named as the reason, not end the press with no notice on screen.
@@ -225,12 +235,51 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
       return hooks[slot]
     },
   }
-  // A wait the page arms for later is recorded instead of run: a test drives it by hand.
+  // A wait the page arms for later is recorded instead of run: a test drives it by hand. Waits
+  // shorter than `manualFromMs` are the press's own pacing and run for real, so a press under test
+  // still finishes on its own; everything else waits on a clock the test moves with `advance`.
   const scheduled = []
+  const longTimers = new Map()
+  let timerSeq = 0
+  let clock = 0
+  const timerErrors = []
   const setTimeoutStub = (fn, ms) => {
     scheduled.push({ fn, ms })
-    if (ms >= 6000) return 0
+    if (ms >= manualFromMs) {
+      timerSeq += 1
+      longTimers.set(timerSeq, { at: clock + ms, fn, ms })
+      return timerSeq
+    }
     return setTimeout(fn, ms)
+  }
+  const clearTimeoutStub = (id) => {
+    // A queued wait is known by its number; anything else is a real one the platform armed.
+    if (typeof id === 'number' && longTimers.delete(id)) return
+    clearTimeout(id)
+  }
+  /**
+   * Move the page's clock by `ms`, running each queued wait as the clock reaches it. An answer
+   * resolves into the press's next step, which arms the next wait, so each one is followed by a turn
+   * of the event loop before the clock moves again.
+   * @param {number} ms - how much later to make it.
+   */
+  const advance = async (ms = manualFromMs) => {
+    const target = clock + ms
+    for (;;) {
+      const next = [...longTimers.entries()].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0]
+      if (next === undefined) break
+      const [id, timer] = next
+      longTimers.delete(id)
+      clock = timer.at
+      try {
+        timer.fn()
+      } catch (error) {
+        timerErrors.push(error)
+      }
+      await new Promise((resolve) => setImmediate(resolve))
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    clock = target
   }
   const sandbox = {
     window,
@@ -242,7 +291,7 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
     Response,
     console,
     setTimeout: setTimeoutStub,
-    clearTimeout,
+    clearTimeout: clearTimeoutStub,
     requestAnimationFrame: (fn) => fn(),
     Event: FakeEvent,
     CustomEvent: FakeEvent,
@@ -255,6 +304,8 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
     sandbox.sessionStorage = window.sessionStorage
   }
   sandbox.globalThis = sandbox
+  // A page that asks for a different pace for its own reading: the name it sets before pressing.
+  if (pageSlowPollMs !== null) window.__DSH_UNLAG_SLOW_POLL_MS__ = pageSlowPollMs
 
   let Component = null
   const slots = {
@@ -372,6 +423,17 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
       await inputs[index].props.onChange()
       return render()
     },
+    /** Move the page's clock, running the waits it queued on the way. */
+    advance,
+    /** How many waits the page still holds for a later moment, and how long they were asked for. */
+    timerCount: () => longTimers.size,
+    timerDelays: () => [...longTimers.values()].map((timer) => timer.ms),
+    clock: () => clock,
+    /** Anything a queued wait threw while it ran: a throw there is a failure, not a schedule. */
+    timerErrors: () => timerErrors.slice(),
+    /** What the page or its document is still watching for: adds minus removals. */
+    listenerBalance: (scope) => listenerLog.filter((entry) => entry.scope === scope && entry.op === 'add').length - listenerLog.filter((entry) => entry.scope === scope && entry.op === 'remove').length,
+    listenerCount: (scope) => listenerLog.filter((entry) => entry.scope === scope).length,
     /** Whether this press left a pacing stamp behind, and what it says. */
     stamp: () => (store.has('dsh-unlag:at') ? Number(store.get('dsh-unlag:at')) : 0),
     conversation,
