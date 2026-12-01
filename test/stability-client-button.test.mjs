@@ -463,8 +463,12 @@ export async function stablePage(options = {}) {
   }
 
   const currentTree = () => (instance === null ? null : instance.tree)
-  const buttonNode = () => find(currentTree(), (element) => element.type === 'button')
-  const buttonNodes = () => findAll(currentTree(), (element) => element.type === 'button')
+  // A press with more to say than one sentence grows a details toggle in its pill, and that toggle
+  // is a button as well. It is not the press button: counting it as one would call a correct page
+  // broken, and pressing it is not a second press.
+  const detailToggle = (element) => element.props?.['aria-expanded'] !== undefined
+  const buttonNode = () => find(currentTree(), (element) => element.type === 'button' && !detailToggle(element))
+  const buttonNodes = () => findAll(currentTree(), (element) => element.type === 'button' && !detailToggle(element))
   const wrapperNode = () => find(currentTree(), (element) => element.props?.onContextMenu !== undefined)
   const checkboxNodes = () => findAll(currentTree(), (element) => element.type === 'input' && element.props?.type === 'checkbox')
 

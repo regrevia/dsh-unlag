@@ -421,6 +421,26 @@ window.__ModuleLoader__.load({
     let replacedOperation = null;
     /** The name the last press gave its update, so its answer can be asked for by that name. */
     let replacedRequest = null;
+    /** The plugins the last replacement left waiting for a reopen, so a press can name them. */
+    let replacedPending = null;
+
+    /** At most this many names are said; a longer list is said as a count instead. */
+    const RESTART_NAMES_MAX = 8; // ui-copy-ignore
+
+    /**
+     * Which plugins are still waiting for the reopen, as one line. A press that ends this way leaves
+     * the page exactly as it was, so these names are the only thing that says what it is waiting for.
+     * The app names them while answering; a press that learned about the wait some other way has no
+     * names and says nothing rather than guessing at them.
+     */
+    const restartDetail = () => {
+      if (!Array.isArray(replacedPending) || replacedPending.length === 0) return null;
+      const shown = replacedPending.slice(0, RESTART_NAMES_MAX).join(', ');
+      const rest = replacedPending.length - RESTART_NAMES_MAX;
+      return zh
+        ? `要重新打开应用才会生效的插件：${shown}${rest > 0 ? ` 等 ${replacedPending.length} 个` : ''}` // ui-copy-ignore
+        : `plugins that need the app reopened: ${shown}${rest > 0 ? ` (and ${rest} more)` : ''}`; // ui-copy-ignore
+    };
 
     /** Ask the running app to replace changed plugins now; a running turn is reported, never cut. */
     async function replacePlugins(requestId) {
@@ -434,7 +454,8 @@ window.__ModuleLoader__.load({
         if (!response.ok) return 'failed';
         const data = await withTimeout(response.json());
         replacedOperation = typeof data?.operationId === 'number' ? data.operationId : null;
-    if (pressRecord !== null) pressRecord.operationId = replacedOperation;
+        replacedPending = Array.isArray(data?.pending) && data.pending.length > 0 ? data.pending.slice() : null;
+        if (pressRecord !== null) pressRecord.operationId = replacedOperation;
         return reloadVerdict(data);
       } catch {
         // Nothing answered: the update may or may not have happened, and only the set can say.
@@ -1809,6 +1830,7 @@ window.__ModuleLoader__.load({
         // and a button that looks idle until an answer lands looks broken.
         holdReason = null;
         holdRaw = null;
+        replacedPending = null;
         // Nothing is drawn while the press runs: the button dims, and the page either
         // changes or it does not. An outcome from an earlier press must not answer this one.
         setSticky(false);
@@ -1834,7 +1856,9 @@ window.__ModuleLoader__.load({
           if (pressTimer !== null) clearTimeout(pressTimer);
           pressTimer = null;
           setPending(false);
-          say(noticeFor(key, applied), key === 'blocked' ? holdRaw : null);
+          // A press that ends on "the app must be reopened" leaves the page as it was, so the
+          // plugins it is waiting for are said behind the sentence instead of the fact alone.
+          say(noticeFor(key, applied), key === 'blocked' ? holdRaw : key === 'restart' ? restartDetail() : null);
         };
         pressTimer = setTimeout(() => {
           // A press that already answered or already navigated has nothing left to report.

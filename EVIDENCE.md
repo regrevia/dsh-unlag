@@ -16,6 +16,7 @@
 `dsh web` 的一个地址背着整套插件，实测 36.8 MB，超过单脚本 24 MB 的尺寸闸门，页面因此永远重建不出来（#19）。现在上限按清单自己的地址算：一个插件 24 MB 地板、每多一个 8 MB、封顶 64 MB，桌面档的清单完全照旧。回归在 `host-verify.test.mjs`：38,631,144 字节、50 个 id 的合成 bundle 在 1.17.10 上答 `blocked / size`，本版答 `ok`（热读约 0.3–1 s）；同一份字节挂在只点名一个插件的地址上仍然 `blocked / size`；`DSH_UNLAG_MAX_SCRIPT_MB=1` 收紧后同一个清单也 `blocked / size`，写成 `not-a-number` 或 `0` 则回退到按宽度算。
 | 冻结清单里的旧 revision 仍然拿得到现在的字节 | `bundle-shim.test.mjs`（76） | `shim.staleRev` 为 200 且字节数 > 0 |
 | 按钮不会装作在工作：挡住时提示写的是真实原因 | `reason-copy.test.mjs`（6）、`copy.test.mjs`（8）、`client-guard.test.mjs`（123） | 每次拦下都在日志里留一行，带原因与地址 |
+| 停在「要重新打开应用」时，点「详情」能看到是哪几个插件还卡着 | `restart-detail.test.mjs`（3）：`/reload` 答 `done` + `pending: ['@local/a','@local/b']` 时提示后面出现 `Details`，点开后详情里点名这两个插件、页面一次都没导航；中文界面同一件事说「详情」；迟路径（应答丢失、`/state` 只读得到 `pending: 2`）只说重开、不出现 `Details` | `node test/restart-detail.test.mjs` |
 
 ## 不会把 App 弄崩
 
