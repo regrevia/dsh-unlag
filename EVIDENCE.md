@@ -43,15 +43,15 @@
 ## 证据怎么重跑
 
 ```sh
-npm test                     # 70 个文件、1580 项，全绿才算数
+npm test                     # 71 个文件，全绿才算数
 npm run audit                # 静态检查
 npm run smoke           # 对着运行中的 App 复核；输出里 verdict 为 true 才算数
 ./scripts/release.sh         # 发布并回查 registry 是否真的列出这个版本
 ```
 
-发布物本身也核对过：`dsh-unlag-1.17.13.tgz`（126,489 字节，sha256 `0dc836a8…`，shasum `dd95f005…`）里的 `index.js` 与仓库同文件 sha256 相同（`5aa18cb0…`）、`client.js` 相同（`cc5507dd…`），解开后 `node --check` 两个文件都通过，包里没有 `test/`；registry 版本地址 HTTP 200、`dist-tags.latest` 为 `1.17.13`，`gitHead` 为 `f08c32a`，`unpackedSize` 419,529 字节、`fileCount` 11。
+发布物本身也核对过：从 registry 取回的 `dsh-unlag-1.17.14.tgz`（127,904 字节，sha256 `b890787e…`，shasum `ef71526a…`，与 `npm publish` 打印的一致）里的 `index.js` 与仓库同文件 sha256 相同（`5aa18cb0…`）、`client.js` 相同（`d865ec05…`）、`scripts/live-smoke.mjs` 相同（`bacb2ce2…`），解开后 `node --check` 两个文件都通过，包里没有 `test/`；registry 版本地址 HTTP 200、`dist-tags.latest` 为 `1.17.14`，`gitHead` 为 `da9d606`，`unpackedSize` 423,213 字节、`fileCount` 11。
 
-Release 与「装上的到底是哪一版」分开核：GitHub release `v1.17.13` 已存在（草稿否、预发布否，2026-11-28T20:36:49Z），正文与本文件同源。`/dsh-unlag/state` 里的 `version` 读的是**已加载**的那一半，不是磁盘上的 `package.json`：磁盘换成 1.17.13 之后，`state` 仍在报 `1.17.12`，直到 `touch index.js client.js` 让宿主重读，再把页面刷新一次，`state` 才跟上；`scripts/live-smoke.mjs` 只报告它读到的版本、不比对包版本，所以 `verdict: true` 可以在跑着旧代码时也成立。这一版拿运行中的页面实际加载的 bundle 复核过：`/plugins/??…` 那条地址 HTTP 200、6,803,989 字节，里面 `slowPollMs` 命中 2 次、`__DSH_UNLAG_SLOW_POLL_MS__` 与 `TAIL_TRIES + 1` 都在，而 1.17.12 的包里没有这些串（`client.js` sha256 `5c9027d2…`），两个包里的 `index.js` 逐字节相同。
+Release 与「装上的到底是哪一版」分开核：GitHub release `v1.17.14` 已存在，正文与本文件同源。`/dsh-unlag/state` 里的 `version` 读的是**已加载**的那一半，不是磁盘上的 `package.json`：1.17.14 的磁盘文件就位后 `state` 仍报 `1.17.13`，`touch index.js client.js` 等了两秒也没让它重读（1.17.13 那次是有效的，这次不是），最后是按一次 `POST /dsh-unlag/reload` 才把 `state` 推到 `1.17.14`（`code` 跟着换成新值、`operation.status` 为 `done`、`pending` 为 0）。`scripts/live-smoke.mjs` 只报告它读到的版本、不比对包版本，所以 `verdict: true` 可以在跑着旧代码时也成立——「装了」与「加载了」必须分开看。这一版拿实际服务的 bundle 复核过：`/plugins/??dsh-unlag/client.js` HTTP 200、113,189 字节，里面 `restartDetail` 命中 2 次、`RESTART_NAMES_MAX` 命中 3 次，1.17.13 的包里这两个串一个都没有。
 
 发布物不再只凭 `npm pack` 的清单：`scripts/release.sh` 打包后解开、逐文件 `cmp` 与 `node --check`，对不上就在发布前停下。这条是 1.17.9 教的——那个包里的 `index.js` 有一行被写坏（`units[at] = LITERAL_UNIT` 成了 `unit== 47) {LITERAL_UNIT`），装上就报语法错，所以 1.17.9 已在 registry 上标为弃用，由 1.17.10 顶替。
 
