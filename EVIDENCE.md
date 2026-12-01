@@ -50,6 +50,8 @@ npm run smoke           # 对着运行中的 App 复核；输出里 verdict 为 
 
 发布物本身也核对过：`dsh-unlag-1.17.13.tgz`（126,489 字节，sha256 `0dc836a8…`，shasum `dd95f005…`）里的 `index.js` 与仓库同文件 sha256 相同（`5aa18cb0…`）、`client.js` 相同（`cc5507dd…`），解开后 `node --check` 两个文件都通过，包里没有 `test/`；registry 版本地址 HTTP 200、`dist-tags.latest` 为 `1.17.13`，`gitHead` 为 `f08c32a`，`unpackedSize` 419,529 字节、`fileCount` 11。
 
+Release 与「装上的到底是哪一版」分开核：GitHub release `v1.17.13` 已存在（草稿否、预发布否，2026-11-28T20:36:49Z），正文与本文件同源。`/dsh-unlag/state` 里的 `version` 读的是**已加载**的那一半，不是磁盘上的 `package.json`：磁盘换成 1.17.13 之后，`state` 仍在报 `1.17.12`，直到 `touch index.js client.js` 让宿主重读，再把页面刷新一次，`state` 才跟上；`scripts/live-smoke.mjs` 只报告它读到的版本、不比对包版本，所以 `verdict: true` 可以在跑着旧代码时也成立。这一版拿运行中的页面实际加载的 bundle 复核过：`/plugins/??…` 那条地址 HTTP 200、6,803,989 字节，里面 `slowPollMs` 命中 2 次、`__DSH_UNLAG_SLOW_POLL_MS__` 与 `TAIL_TRIES + 1` 都在，而 1.17.12 的包里没有这些串（`client.js` sha256 `5c9027d2…`），两个包里的 `index.js` 逐字节相同。
+
 发布物不再只凭 `npm pack` 的清单：`scripts/release.sh` 打包后解开、逐文件 `cmp` 与 `node --check`，对不上就在发布前停下。这条是 1.17.9 教的——那个包里的 `index.js` 有一行被写坏（`units[at] = LITERAL_UNIT` 成了 `unit== 47) {LITERAL_UNIT`），装上就报语法错，所以 1.17.9 已在 registry 上标为弃用，由 1.17.10 顶替。
 
 演练输出里的每一项含义见 README「改完后让运行中的 App 用上」。
