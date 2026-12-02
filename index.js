@@ -4485,10 +4485,12 @@ function runningSubagents(ctx) {
  * person is looking at is not. The answer says both apart, because a model reading only `done`
  * takes it for a whole refresh and tells the person the page is running the new code.
  */
-function agentAnswer(outcome) {
+function agentAnswer(outcome, pressId = null) {
   const status = typeof outcome?.status === 'string' ? outcome.status : 'failed'
   const rebuild = typeof outcome?.rebuild === 'string' ? outcome.rebuild : 'unknown'
   const answer = { status, rebuild, page: 'unknown', reason: '更新没有完成，当前插件状态需要核对' }
+  // The name the run happened under, so a caller that gave none can ask about it again.
+  if (typeof pressId === 'string' && pressId !== '') answer.pressId = pressId // ui-copy-ignore
   if (typeof outcome?.healthReadable === 'boolean') answer.healthReadable = outcome.healthReadable
   if (status === 'done') {
     answer.page = 'not-reloaded'
@@ -4516,6 +4518,22 @@ function propOf(target, name) {
   } catch {
     return undefined
   }
+}
+
+/**
+ * The name one agent press runs under. A press that names itself keeps that name; one that names
+ * nothing is still given a fresh one, because the press path answers, queues and joins by that
+ * name: an unnamed press skips all three, so a repeat of it looked like a new press and nothing
+ * about it could be read back afterwards. The name is bounded and returned with the answer.
+ */
+let agentPressSeq = 0
+function pressIdOf(raw) {
+  if (typeof raw === 'string') {
+    const named = raw.trim()
+    if (named !== '' && named.length <= 120) return named
+  }
+  agentPressSeq += 1
+  return `agent-${Date.now().toString(36)}-${agentPressSeq.toString(36)}-${Math.random().toString(36).slice(2, 8)}` // ui-copy-ignore
 }
 
 function toolsOf(ctx) {
@@ -4565,6 +4583,7 @@ function registerAgentTool(ctx, controller, config) {
             rebuild: { type: 'string', enum: ['safe', 'unsafe', 'unknown', 'pending'] },
             page: { type: 'string', enum: ['reloaded', 'not-reloaded', 'unknown'] }, // ui-copy-ignore
             healthReadable: { type: 'boolean' },
+            pressId: { type: 'string' }, // ui-copy-ignore
           },
           required: ['status'], // ui-copy-ignore
           additionalProperties: false,
@@ -4581,12 +4600,11 @@ function registerAgentTool(ctx, controller, config) {
             log(`agent refresh refused: ${busyChildren.length} subagent(s) still running`)
             return { status: 'blocked', reason: `还有 ${busyChildren.length} 个子任务在跑（${busyChildren.slice(0, 8).join(', ')}），刷新会把它们全部中止；等它们结束再刷新，或请用户手动按刷新键`, rebuild: 'unknown' }
           }
-          const raw = args?.requestId
-          const requestId = typeof raw === 'string' && raw !== '' && raw.length <= 120 ? raw : null
+          const requestId = pressIdOf(args?.requestId)
           // A turn that was stopped must not leave a plugin swap behind: the signal is passed into
           // the press, which checks it every time it can still do nothing rather than half a swap.
           const { outcome } = await answerReload(controller, RELOAD_ANSWER_MS, requestId, propOf(exec, 'signal') ?? null)
-          return agentAnswer(outcome)
+          return agentAnswer(outcome, requestId)
         } catch (error) {
           log(`the refresh tool could not press: ${error?.message ?? error}`)
           return { status: 'failed', reason: '更新没有完成，当前插件状态需要核对', rebuild: 'unknown' }

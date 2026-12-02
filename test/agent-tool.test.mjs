@@ -196,6 +196,53 @@ function mount(config = {}, options = {}) {
   check('and the retry composed nothing beyond the one more ask', applies() === 2, String(applies()))
 }
 
+{
+  // A caller that names nothing still gets one run: the press is given a name of its own, the
+  // answer says what that name is, and asking again under it reads the same end instead of
+  // composing the plugin set a second time.
+  const { tools, applies } = mount({ agentRefresh: true })
+  const first = await tools[0].execute({})
+  check('a press with no name still ends done', first.status === 'done', JSON.stringify(first))
+  check('and it answers with the name it ran under', typeof first.pressId === 'string' && first.pressId !== '', JSON.stringify(first.pressId))
+  check('and that name fits what a caller can pass back', first.pressId.length <= 120, String(first.pressId.length))
+  const again = await tools[0].execute({ requestId: first.pressId })
+  check('asking again under that name reads the same end', again.status === 'done', JSON.stringify(again))
+  check('and the plugin set was composed once', applies() === 1, String(applies()))
+}
+
+{
+  // Two unnamed presses in a row are two presses, not one read twice: the name is made fresh each
+  // time, so the second one is never mistaken for a retry of the first.
+  const { tools, applies } = mount({ agentRefresh: true })
+  const one = await tools[0].execute({})
+  const two = await tools[0].execute({})
+  check('two unnamed presses get two names', one.pressId !== two.pressId, `${one.pressId} / ${two.pressId}`)
+  check('and both ends are done', one.status === 'done' && two.status === 'done', `${one.status} / ${two.status}`)
+  check('and each composed the set once', applies() === 2, String(applies()))
+}
+
+{
+  // A name longer than a caller may pass is replaced rather than passed on: the bound is the schema.
+  const { tools, applies } = mount({ agentRefresh: true })
+  const long = 'x'.repeat(121)
+  const answer = await tools[0].execute({ requestId: long })
+  check('an oversized name is not used as it stands', answer.pressId !== long, String(answer.pressId).slice(0, 12))
+  check('and the press still ends done', answer.status === 'done', JSON.stringify(answer))
+  check('and the set was composed once', applies() === 1, String(applies()))
+}
+
+{
+  // The refusals stay exactly as they were: no name is made up when nothing was pressed.
+  const off = mount({ agentRefresh: false })
+  const blocked = await off.tools[0].execute({})
+  check('a press with the settings row off is still refused', blocked.status === 'blocked', JSON.stringify(blocked))
+  check('and a refusal names no press', blocked.pressId === undefined, JSON.stringify(blocked.pressId))
+  const noPlugins = mount({ agentRefresh: true, reloadPlugins: false })
+  const held = await noPlugins.tools[0].execute({})
+  check('a press with the plugin switch off is still refused', held.status === 'blocked', JSON.stringify(held))
+  check('and it pressed nothing', noPlugins.applies() === 0, String(noPlugins.applies()))
+}
+
 rmSync(HOME, { recursive: true, force: true })
 console.log(out.join('\n'))
 console.log(out.every((line) => line.startsWith('PASS')) ? 'ok' : 'failed')
