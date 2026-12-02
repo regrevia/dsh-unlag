@@ -53,6 +53,8 @@ npm run smoke           # 对着运行中的 App 复核；输出里 verdict 为 
 
 Release 与「装上的到底是哪一版」分开核：GitHub release `v1.17.14` 已存在，正文与本文件同源。`/dsh-unlag/state` 里的 `version` 读的是**已加载**的那一半，不是磁盘上的 `package.json`：1.17.14 的磁盘文件就位后 `state` 仍报 `1.17.13`，`touch index.js client.js` 等了两秒也没让它重读（1.17.13 那次是有效的，这次不是），最后是按一次 `POST /dsh-unlag/reload` 才把 `state` 推到 `1.17.14`（`code` 跟着换成新值、`operation.status` 为 `done`、`pending` 为 0）。`scripts/live-smoke.mjs` 只报告它读到的版本、不比对包版本，所以 `verdict: true` 可以在跑着旧代码时也成立——「装了」与「加载了」必须分开看。这一版拿实际服务的 bundle 复核过：`/plugins/??dsh-unlag/client.js` HTTP 200、113,189 字节，里面 `restartDetail` 命中 2 次、`RESTART_NAMES_MAX` 命中 3 次，1.17.13 的包里这两个串一个都没有。
 
+1.17.15 的发布物按同一套核过：registry 取回的 `dsh-unlag-1.17.15.tgz`（128,526 字节，sha256 `740cdc8a…`，shasum `faaa37c3…`）解开 11 个文件，`index.js` sha256 `ef4422fb…` 与仓库同文件一致、`client.js` 仍是 `d865ec05…`（这一版没碰页面那一半），两个文件 `node --check` 通过，包里没有 `test/`；`dist-tags.latest` 与版本地址都是 1.17.15。装上的那一半随后真的换过：`POST /dsh-unlag/reload?requestId=release-1.17.15` 之后 `/dsh-unlag/state` 的 `version` 从 `1.17.14` 变成 `1.17.15`、`code` 换成新值、`operation.status` 为 `done`、`rebuild` 为 `safe`、`pending` 为 0，应答里两条 `warnings` 是既定环境里那两个装不起来的插件，与本版无关。
+
 发布物不再只凭 `npm pack` 的清单：`scripts/release.sh` 打包后解开、逐文件 `cmp` 与 `node --check`，对不上就在发布前停下。这条是 1.17.9 教的——那个包里的 `index.js` 有一行被写坏（`units[at] = LITERAL_UNIT` 成了 `unit== 47) {LITERAL_UNIT`），装上就报语法错，所以 1.17.9 已在 registry 上标为弃用，由 1.17.10 顶替。
 
 1.17.15 只动宿主那一半的一处入口：`unlag_refresh` 的 `execute` 在三条拒绝之后把「缺席或超长的名字」换成当场生成的名字（`pressIdOf`），并让应答带上 `pressId`。这一版没碰页面那一半，也没碰按压路径本身，所以 `client.js` 与 1.17.14 同一个 sha256；`/state` 的 `version` 只在新宿主被 `/reload` 顶上之后才会报 `1.17.15`——「装了」与「加载了」照旧分开看。
