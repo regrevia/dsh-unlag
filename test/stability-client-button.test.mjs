@@ -307,7 +307,7 @@ export async function stablePage(options = {}) {
 
   let instance = null
 
-  function createInstance(target) {
+  function createInstance(target, ownerProps = {}) {
     let hooks = []
     let cursor = 0
     let alive = false
@@ -315,6 +315,7 @@ export async function stablePage(options = {}) {
     let tree = null
     let lateUpdates = 0
     let cleanupErrors = 0
+    let childMounted = false
 
     const slotAt = (index, make) => {
       if (hooks[index] === undefined) hooks[index] = make()
@@ -387,7 +388,21 @@ export async function stablePage(options = {}) {
       dirty = false
       activeHooks = hooksApi
       try {
-        tree = target(hooksApi)
+        const root = target({ ...hooksApi, ...ownerProps })
+        // The leading wrapper owns the shared button's mount boundary. Hiding it must run the
+        // child's effect cleanup and discard its state, exactly as React does on the live page.
+        if (ownerProps.renderBlank === true && childMounted && root === null) {
+          for (const slot of [...hooks].reverse()) {
+            if (slot?.kind === 'effect') runCleanup(slot)
+          }
+          hooks = []
+          cursor = 0
+          childMounted = false
+        }
+        tree = ownerProps.renderBlank === true && root !== null && typeof root?.type === 'function'
+          ? root.type({ ...hooksApi, ...root.props })
+          : root
+        if (ownerProps.renderBlank === true) childMounted = root !== null
       } finally {
         activeHooks = null
       }
@@ -635,7 +650,10 @@ export async function stablePage(options = {}) {
     },
     /** Mount one registration the way the shell mounts a new one; later actions drive it. */
     mountRegistration: (index = components.length - 1) => {
-      instance = createInstance(components[index])
+      const ownerProps = registrations[index]?.name === 'conversation.header.leading'
+        ? { renderBlank: true, useSession: (select) => select(opts.session) }
+        : {}
+      instance = createInstance(components[index], ownerProps)
       page.instanceRef = instance
       return instance.mount()
     },

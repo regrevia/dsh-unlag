@@ -28,6 +28,7 @@
 | 卸载插件时半开的定时器、监听、路由全部关掉，且不误关别人的 | `button.test.mjs`（89）、`client-guard.test.mjs`（123） |
 | 8 个历史版本的页面（旧代码）对着新宿主按，都不抛、都只请求一次重建、都不留失败提示 | `old-page.test.mjs`（5） |
 | 浏览器标签页（`dsh web`）里按钮也在，按一次落在自己的地址、不请求旧世代 | `web-page.test.mjs`（12） |
+| 没选会话时按钮在左上，选中后消失；会话内原位置不变，两个入口共用同一按压 | `blank-session-button.test.mjs`（14）：注册矩阵、左右展开方向、真实组件卸载边界、往返切换、同一按压与监听器清理；全局包装组件不挂 Session 作用域 hook | `node test/blank-session-button.test.mjs` |
 
 ## 别人不能替你按
 
@@ -43,7 +44,7 @@
 ## 证据怎么重跑
 
 ```sh
-npm test                     # 72 个文件，全绿才算数
+npm test                     # 73 个文件，全绿才算数
 npm run audit                # 静态检查
 npm run smoke           # 对着运行中的 App 复核；输出里 verdict 为 true 才算数
 ./scripts/release.sh         # 发布并回查 registry 是否真的列出这个版本

@@ -310,8 +310,9 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
   let Component = null
   const slots = {
     inject: (_name, register) => register(),
-    register: (_config, component) => {
-      Component = component
+    register: (config, component) => {
+      // Press coverage drives the original Session utility; blank-page placement has its own suite.
+      if (config.name === 'conversation.session.header.utilities') Component = component
       return component
     },
   }

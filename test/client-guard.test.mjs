@@ -441,7 +441,7 @@ check('and the notice says the list answered too slowly', String(slowCheck.probe
   } catch (error) {
     threw = error
   }
-  check('and its start-up still runs', threw === null && started.length === 1, String(threw?.message ?? started.length))
+  check('and its start-up still runs', threw === null && started.length === 2, String(threw?.message ?? started.length))
   const reports = loaded === null ? [] : loaded.requests.filter((row) => row.path.startsWith('/dsh-unlag/report'))
   check('and its start-up is still written down', reports.length >= 1, `${reports.length} reports`)
   check('the line it writes still names what happened', reports.some((row) => row.path.includes('event=mounted')), reports.map((row) => row.path).join(' | '))

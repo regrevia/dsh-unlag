@@ -1610,7 +1610,7 @@ window.__ModuleLoader__.load({
       cursor: 'pointer', // ui-copy-ignore
     };
 
-    function ReloadButton() {
+    function ReloadButton({ leading = false } = {}) {
       const [hover, setHover] = React.useState(false);
       const [pending, setPending] = React.useState(false);
       const [notice, setNotice] = React.useState(null);
@@ -2083,8 +2083,11 @@ window.__ModuleLoader__.load({
         }
       };
 
+      // Both popovers open towards the page: right-aligned in a Session, left-aligned on the
+      // blank page's leading edge. Otherwise a left-hand button would put its menu off-screen.
+      const overlaySide = leading ? { left: 0, right: 'auto' } : {};
       const menuPanel = menu
-        ? h('span', { style: MENU_STYLE, role: 'group', 'aria-label': COPY.menu },
+        ? h('span', { style: { ...MENU_STYLE, ...overlaySide }, role: 'group', 'aria-label': COPY.menu },
             h('span', { style: { opacity: 0.7 } }, COPY.menu), // ui-copy-ignore
             h('label', { style: MENU_ROW_STYLE },
               h('input', { type: 'checkbox', checked: switches.plugins, onChange: () => toggleSwitch('plugins'), style: { margin: 0 } }), // ui-copy-ignore
@@ -2120,7 +2123,7 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M13 8a5 5 0 1 1-1.9-3.94' }),
         h('path', { d: 'M13 2.7v3.6H9.4' }))),
         menuPanel,
-        (notice ?? gap) === null ? null : h('span', { role: 'status', 'aria-live': 'polite', style: PILL_STYLE },
+        (notice ?? gap) === null ? null : h('span', { role: 'status', 'aria-live': 'polite', style: { ...PILL_STYLE, ...overlaySide, alignItems: leading ? 'flex-start' : 'flex-end' } },
           h('span', { style: PILL_TEXT_STYLE },
             h('span', null, notice ?? gap),
             // The sentence says what to do; the words behind it are one press away for the person
@@ -2148,6 +2151,13 @@ window.__ModuleLoader__.load({
     // of the same plugin, a reload that keeps the context), and registering the row twice puts a ui-copy-ignore
     // second button in it with its own listeners and its own boot report.
     let appliedCtx = null;
+
+    function BlankSessionReloadButton({ useSession } = {}) {
+      // This wrapper has no Session-scoped services. Its shared button mounts only on the blank
+      // page; selecting a Session unmounts it, while the original Session utility stays untouched.
+      const session = typeof useSession === 'function' ? useSession((current) => current) : undefined;
+      return session === undefined || session === null ? h(ReloadButton, { leading: true }) : null;
+    }
 
     const PROBE = {
       prepareInterface,
@@ -2188,6 +2198,13 @@ window.__ModuleLoader__.load({
           order: 29, // ui-copy-ignore
           label: () => COPY.label, // ui-copy-ignore
         }, ReloadButton));
+        // The Session utility above stays exactly where it was. The leading seat is resident
+        // before a Session exists; its own snapshot hides this copy as soon as one is selected.
+        ctx.slots.inject('conversation.header.leading', () => ctx.slots.register({
+          name: 'conversation.header.leading',
+          id: 'dsh-unlag:blank-session', // ui-copy-ignore
+          label: () => COPY.label, // ui-copy-ignore
+        }, BlankSessionReloadButton));
       },
     };
   },

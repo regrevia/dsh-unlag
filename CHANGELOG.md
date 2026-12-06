@@ -1,3 +1,9 @@
+## 1.17.16
+
+- 未选会话时也能直接刷新（#23，来自 @qiyeren 的报告）：此前按钮只注册在 Session 作用域的 `conversation.session.header.utilities`，没进会话时整行不渲染，必须先随便打开一个会话。现在沿用宿主常驻的 `conversation.header.leading`，未选会话时按钮在窗口左上角；原来的会话内注册、order=29 和右侧位置完全不动。
+- 左上入口由独立包装组件读取宿主的 `useSession`：没有会话才挂载共享按钮，选中会话就卸载，不会出现两颗按钮，也不会在全局槽位挂载 Session 作用域的 hook。点击、右键开关、刷新判定与拦截全部复用原实现。
+- 左侧菜单与结果提示向右展开，不再沿用右侧的 `right: 0` 而伸出窗口。新增 `blank-session-button.test.mjs`，覆盖原注册不变、无会话显示、选中即隐藏、原按钮仍在、同一按压、往返切换、菜单清理与卸载无监听残留。全量 73 个测试文件通过，`npm run audit`、`style-lint`、`ui-copy-lint`、`zh-lint` 均 0 error。
+
 ## 1.17.15
 
 - Agent 自己按刷新时不再有「没名字所以每次都算新的一次」这个缝：`unlag_refresh` 不传 `requestId` 时，此前一路传 `null` 进按压，而按压路径只有带名字才认得出「这是同一次」，于是连按两下会真的排两次队列（第二下还读不回第一下的结果）。现在缺席或超过 120 字的名字都会被换成当场生成的一个名字，和页面按按钮用的是同一种形状（`agent-…`），记在 `operation.state.requestId` 与按压账本里。
