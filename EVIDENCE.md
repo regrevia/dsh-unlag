@@ -58,6 +58,8 @@ Release 与「装上的到底是哪一版」分开核：GitHub release `v1.17.14
 
 1.17.16 的 registry 包（129.3 kB，shasum `410dc8ff…`，tarball sha256 `7ad5bd73…`，`gitHead=dacc1d6`）已下载解开核对：`client.js` sha256 `b10af913…`、`index.js` sha256 `ef4422fb…`，与仓库逐字节一致，两个入口 `node --check` 通过，包里没有 `test/`。本机 `release-1.17.16-loaded` 后 `/state.version=1.17.16`、`operation.status=done`、`rebuild=safe`；运行中 Client 的 `conversation.header.leading` 已有 `dsh-unlag:blank-session` 且 `active=true`，原 Session 注册保持 `dsh-unlag` / `order=29`。市场说明 PR：awesome-dsh-plugin/awesome-dsh-plugin#21342。
 
+1.17.17（#25）已发布：registry 包 129.7 kB，shasum `efde3f4e…`，tarball sha256 `257812db…`，`gitHead=489bf3b`；下载后 `client.js` sha256 `8a3e6853…`、`index.js` sha256 `ef4422fb…` 均与仓库一致，两个入口语法检查通过，包里没有 `test/`。新增真实槽位契约回归在 1.17.16 上有 3 条失败，本版 6/6 通过；全量 74 文件通过。`issue25-1.17.17` 后本机 `/state.version=1.17.17`、`operation.status=done`、`rebuild=safe`，实际服务的客户端已包含 `retainedBy?.mainView`，不再含读取不存在 `useSession` 的包装。市场说明 PR [#21342](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21342) 已合并，内容对应修复后的位置行为。
+
 发布物不再只凭 `npm pack` 的清单：`scripts/release.sh` 打包后解开、逐文件 `cmp` 与 `node --check`，对不上就在发布前停下。这条是 1.17.9 教的——那个包里的 `index.js` 有一行被写坏（`units[at] = LITERAL_UNIT` 成了 `unit== 47) {LITERAL_UNIT`），装上就报语法错，所以 1.17.9 已在 registry 上标为弃用，由 1.17.10 顶替。
 
 1.17.15 只动宿主那一半的一处入口：`unlag_refresh` 的 `execute` 在三条拒绝之后把「缺席或超长的名字」换成当场生成的名字（`pressIdOf`），并让应答带上 `pressId`。这一版没碰页面那一半，也没碰按压路径本身，所以 `client.js` 与 1.17.14 同一个 sha256；`/state` 的 `version` 只在新宿主被 `/reload` 顶上之后才会报 `1.17.15`——「装了」与「加载了」照旧分开看。
