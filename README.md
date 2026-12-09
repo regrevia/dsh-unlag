@@ -23,6 +23,7 @@
 ## 装
 
 ```sh
+dsh plugin --profile desktop add dsh-unlag
 dsh plugin --profile web add dsh-unlag
 ```
 
