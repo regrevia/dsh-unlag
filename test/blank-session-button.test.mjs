@@ -23,10 +23,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 
   page.set({ session: { id: 's1' } })
   page.instance().mount()
-  check('selecting a Session hides only the leading copy', page.button() === null && page.rendered() === false)
+  check('a main-view Session hides the leading copy', page.button() === null && page.rendered() === false)
 
   page.mountRegistration(0)
   check('the original button still appears inside a Session', page.button() !== null)
+  page.set({ session: { id: 's1', blank: true } })
+  page.mountRegistration(leading)
+  check('a blank new Session keeps the leading button because its utility row is hidden', page.button() !== null)
+  page.set({ session: { id: 's1' } })
+  page.instance().mount()
+  check('leaving that new Session hides the copy again', page.button() === null)
   page.set({ session: undefined })
   page.mountRegistration(leading)
   await page.press()

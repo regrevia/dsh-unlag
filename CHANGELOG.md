@@ -1,3 +1,9 @@
+## 1.17.17
+
+- 已有会话里不再出现两个刷新按钮（#25，来自 @031fox-ui 的报告与最小复现）。`conversation.header.leading` 是全局槽位，提供的通用 props 是 `useSessions`，并没有 Session 作用域的 `useSession`；1.17.16 读了一个不存在的属性，于是左上副本恒渲染。现在按真实快照判断：`retainedBy.mainView > 0 && blank !== true` 时，原会话工具条已经显示，左上副本卸载。
+- 无会话和空白新会话（hero）都保留左上按钮；已有会话只保留原来右侧的工具条按钮。刷新行为、按压判定、原注册的 `dsh-unlag` / `order=29` 与菜单位置不变。
+- 1.17.16 的测试替身错误地补上了宿主并不存在的 `useSession`，导致假绿。已换成真实契约，并新增 `header-leading-contract.test.mjs`：覆盖无会话、空白新会话、已有会话、非主视图会话与切换后的读取；同一回归挂在 1.17.16 上有 3 条失败。全量 74 个测试文件通过。
+
 ## 1.17.16
 
 - 未选会话时也能直接刷新（#23，来自 @qiyeren 的报告）：此前按钮只注册在 Session 作用域的 `conversation.session.header.utilities`，没进会话时整行不渲染，必须先随便打开一个会话。现在沿用宿主常驻的 `conversation.header.leading`，未选会话时按钮在窗口左上角；原来的会话内注册、order=29 和右侧位置完全不动。

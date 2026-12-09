@@ -651,7 +651,15 @@ export async function stablePage(options = {}) {
     /** Mount one registration the way the shell mounts a new one; later actions drive it. */
     mountRegistration: (index = components.length - 1) => {
       const ownerProps = registrations[index]?.name === 'conversation.header.leading'
-        ? { renderBlank: true, useSession: (select) => select(opts.session) }
+        ? {
+            renderBlank: true,
+            // Mirror the real root-scoped slot: no useSession or sessionId exists here.
+            useSessions: (select) => select(opts.sessions ?? {
+              byId: opts.session === undefined ? {} : {
+                s1: { retainedBy: { mainView: 1 }, blank: opts.session.blank === true },
+              },
+            }),
+          }
         : {}
       instance = createInstance(components[index], ownerProps)
       page.instanceRef = instance

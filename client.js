@@ -2152,11 +2152,17 @@ window.__ModuleLoader__.load({
     // second button in it with its own listeners and its own boot report.
     let appliedCtx = null;
 
-    function BlankSessionReloadButton({ useSession } = {}) {
-      // This wrapper has no Session-scoped services. Its shared button mounts only on the blank
-      // page; selecting a Session unmounts it, while the original Session utility stays untouched.
-      const session = typeof useSession === 'function' ? useSession((current) => current) : undefined;
-      return session === undefined || session === null ? h(ReloadButton, { leading: true }) : null;
+    function BlankSessionReloadButton({ useSessions } = {}) {
+      // The leading seat supplies the Sessions catalog, not a Session-scoped `useSession`. The
+      // Once a main-view Session is no longer blank, its utility row owns the refresh button.
+      // new Session still gets the leading button, matching hidden Session chrome above.
+      const utilitiesVisible = typeof useSessions === 'function' && useSessions((state) => {
+        const byId = state?.byId;
+        if (byId === null || typeof byId !== 'object') return false;
+        return Object.values(byId).some((entry) =>
+          (entry?.retainedBy?.mainView ?? 0) > 0 && entry?.blank !== true);
+      });
+      return utilitiesVisible ? null : h(ReloadButton, { leading: true });
     }
 
     const PROBE = {
