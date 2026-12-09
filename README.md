@@ -23,7 +23,7 @@
 ## 装
 
 ```sh
-dsh plugin install dsh-unlag
+dsh plugin --profile web add dsh-unlag
 ```
 
 安装后由 DSH 完成首次加载，之后的更新都走按钮。
