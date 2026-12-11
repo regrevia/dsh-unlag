@@ -36,7 +36,11 @@ check('the notice is one short sentence', zhLine.length < 200 && enLine.length <
 // Only an error answer means missing code. A row recorded while the list overflowed, or one that
 // failed to read, must not turn into "reopen the app".
 const reader = client.slice(client.indexOf('async function startupLostPlugins'), client.indexOf('function reportBoot'))
-check('the reader only counts an error answer', /unreadable === true && typeof row\?\.code === 'number' && row\.code !== 0/u.test(reader))
+check('the reader only counts an error answer', /row\.unreadable !== true \|\| typeof row\.code !== 'number' \|\| row\.code === 0/u.test(reader))
+// The snapshot is one record shared by every window; an address another document reported cannot be
+// read as this page missing a plugin. The reader must correlate the 404 rows against this page's own
+// frozen startup list instead of counting any unreadable row it finds.
+check('the reader judges only this page\'s own startup list', /ownStartupPaths\(\)/u.test(reader) && /own\.has\(path\)/u.test(reader))
 check('the reader does not use the capture completeness flag', reader.includes('complete') === false)
 check('the reader gives up quietly', /attempt >= 2\) return false/u.test(reader) && /catch/u.test(reader))
 
