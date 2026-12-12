@@ -160,3 +160,16 @@ npm run smoke
 ```
 
 没有 App 在监听时打印 `skip` 并退出 0。
+
+## 同一套里的其余部分
+
+四个插件是一起用的，一次装上：
+
+```bash
+dsh plugin --profile desktop add dsh-regrevia   # 桌面端
+dsh plugin --profile web add dsh-regrevia       # dsh web
+```
+
+装上会带 `envoy-dsh`（视频、PDF、要登录的页面读成可定位材料）、`oxrail-dsh`（四十个工具驱动你已经登录的 Chrome）、`dsh-unlag`（改完插件直接生效）、`dsh-inner-browser-use`（App 里一个页签，不开另一个浏览器窗口）。每个也都能单独装。
+
+这里发布的全部插件与各自的安装行：<https://regrevia.com/plugins/>
