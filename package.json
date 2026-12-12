@@ -59,7 +59,7 @@
     "contract": "node scripts/loader-contract.mjs"
   },
   "devDependencies": {
-    "eslint": "10.15.0"
+    "eslint": "10.16.0"
   },
   "author": {
     "name": "regrevia",
