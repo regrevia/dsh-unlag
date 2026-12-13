@@ -185,3 +185,40 @@ const rowFor = (id) => `/plugins/??${id}/client.js&rev=test`
   assert.equal(verdict.status, 'ok', JSON.stringify(verdict))
   console.log('PASS  a batch mixing a named object and a literal reads both ids')
 }
+{
+  // #28: a prebuilt bundle guards the loader read with a typeof check and calls through the name.
+  const body = '(function () { var loader = typeof globalThis !== "undefined" ? globalThis.__ModuleLoader__ : undefined; if (loader === undefined) return; loader.load({ id: "dsh-guarded", factory: function () {} }); })();'
+  const verdict = await verifyStartupRows(graphFor('dsh-guarded'), answerWith(body), [rowFor('dsh-guarded')])
+  assert.equal(verdict.status, 'ok', JSON.stringify(verdict))
+  console.log('PASS  a guarded loader read still counts as the registration it makes')
+}
+{
+  const body = '(function () { const loader = window.__ModuleLoader__ || null; loader.load({ id: "dsh-fallback", factory: () => ({}) }); })();'
+  const verdict = await verifyStartupRows(graphFor('dsh-fallback'), answerWith(body), [rowFor('dsh-fallback')])
+  assert.equal(verdict.status, 'ok', JSON.stringify(verdict))
+  console.log('PASS  a reference with a fallback is the loader too')
+}
+{
+  // The refusal still holds where the body never holds the loader: the guard picks the other
+  // branch, the name holds a property, or the loader arrives from a call.
+  const shapes = [
+    'var loader = typeof globalThis !== "undefined" ? undefined : globalThis.__ModuleLoader__;',
+    'var loader = globalThis.__ModuleLoader__.factory;',
+    'var loader = getLoader();',
+  ]
+  for (const line of shapes) {
+    const body = `(function () { ${line} if (loader === undefined) return; loader.load({ id: "dsh-unheld", factory: () => ({}) }); })();`
+    const verdict = await verifyStartupRows(graphFor('dsh-unheld'), answerWith(body), [rowFor('dsh-unheld')])
+    assert.equal(verdict.status, 'blocked', JSON.stringify(verdict))
+    assert.equal(verdict.reason, 'register')
+  }
+  console.log('PASS  a name that never holds the loader still registers nothing')
+}
+{
+  // The refusal names the plugins before the address, so a long address cannot cut them off.
+  const body = 'window.__ModuleLoader__.load({ id: "dsh-served", factory: () => ({}) });'
+  const verdict = await verifyStartupRows(graphFor('dsh-wanted'), answerWith(body), [`/plugins/??dsh-wanted/client.js&rev=${'r'.repeat(400)}`])
+  assert.equal(verdict.status, 'blocked', JSON.stringify(verdict))
+  assert.match(verdict.detail, /^dsh-wanted is not registered by /u)
+  console.log('PASS  the refused plugin is named before the address')
+}

@@ -3398,12 +3398,28 @@ function literalAt(view, body, at) {
  * The names a body calls `load` on: the loader global itself, and any local the body assigned it
  * to. A bundled plugin keeps `const loader = window.__ModuleLoader__` (or `self`, or
  * `globalThis`) and calls through that, which is the same registration and has to read as one.
+ *
+ * A prebuilt bundle also guards the read — `typeof globalThis !== 'undefined' ? globalThis.
+ * __ModuleLoader__ : undefined` — which hands over the same object and is the same registration.
+ * The declaration is therefore read by the value it ends up holding, not by one exact shape: the
+ * guarded true branch, or the reference followed by a `||` / `??` / `&&` fallback. A name holding
+ * anything else (or nothing, as `var loader = undefined` does) is not the loader, and a body that
+ * registers through it is still refused.
  */
 function loaderReceivers(view) {
   const names = ['__ModuleLoader__']
-  for (const match of view.matchAll(
-    /\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:window|self|globalThis)\s*\.\s*)?__ModuleLoader__\b/gu,
-  )) {
+  // String literals are blanked in the view, so a guard's compared value is a run of marks; only
+  // the shape of the comparison is read here, never the text it compares against.
+  const holdsLoader = new RegExp(
+    '^(?:(?:window|self|globalThis)\\s*\\.\\s*)?__ModuleLoader__\\s*(?:(?:\\|\\||\\?\\?|&&)\\s*[\\s\\S]*)?$',
+    'u',
+  )
+  const guarded = /^typeof\s+[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*\s*(?:!==?|===?)\s*[^?]*\?\s*([\s\S]*?)\s*:\s*[\s\S]*$/u
+  for (const match of view.matchAll(/\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*)/gu)) {
+    const assigned = match[2].trim()
+    if (assigned === '' || !assigned.includes('__ModuleLoader__')) continue
+    const branch = guarded.exec(assigned)
+    if (!holdsLoader.test((branch === null ? assigned : branch[1]).trim())) continue
     if (!names.includes(match[1])) names.push(match[1])
   }
   return names
@@ -3861,7 +3877,9 @@ export async function verifyStartupRows(graph, fetchBody, rows, budgetMs = MAX_V
     const missing = required.filter((id) => !registered.has(id))
     if (required.length > 0 && missing.length > 0) {
       const unread = registrationsUnread(text) ? '（登记名由变量提供，读不出值）' : ''
-      return { status: 'blocked', reason: 'register', detail: `${item.url} does not register ${missing.join(', ')}${unread}` }
+      // The plugin names come first: a detail line is cut to one line when it is shown, and a long
+      // `/plugins/…` address ahead of them pushed the names out of view.
+      return { status: 'blocked', reason: 'register', detail: `${missing.join(', ')} is not registered by ${item.url}${unread}` }
     }
     /**
      * A row the set no longer has is answered with a stand-in module (see `standInModuleBody`): it
