@@ -275,6 +275,46 @@ window.__ModuleLoader__.load({
      * only an address that answered with an error count as missing code. A record that is still
      * being written, or one that could not be read whole, says nothing and keeps quiet.
      */
+    function startupPathOf(url) {
+      const text = typeof url === 'string' ? url.trim() : '';
+      if (text === '') return '';
+      try {
+        const parsed = new URL(text, 'http://unlag.invalid');
+        return `${parsed.pathname}${parsed.search}`;
+      } catch {
+        return text.startsWith('/') ? text : `/${text.replace(/^\.?\//u, '')}`;
+      }
+    }
+
+    /**
+     * The startup addresses THIS page itself was frozen with, normalized the way the boot snapshot
+     * stores them. The snapshot is one record shared by every window (last reporter wins), so another
+     * document that reported after this one describes its own list; only an address this page really
+     * asked for can be read as this page missing a plugin.
+     */
+    function ownStartupPaths() {
+      const out = new Set();
+      try {
+        const boot = window?.__DSH_BOOT__;
+        if (boot !== null && typeof boot === 'object') {
+          const urls = [];
+          if (Array.isArray(boot.urls)) urls.push(...boot.urls);
+          if (Array.isArray(boot.batches)) {
+            for (const batch of boot.batches) {
+              if (batch !== null && typeof batch === 'object' && typeof batch.url === 'string') urls.push(batch.url);
+            }
+          }
+          for (const url of urls) {
+            const path = startupPathOf(url);
+            if (path !== '') out.add(path);
+          }
+        }
+      } catch {
+        /* a page that cannot describe itself keeps quiet rather than guessing */
+      }
+      return out;
+    }
+
     async function startupLostPlugins(attempt = 0) {
       try {
         const response = await withTimeout(fetch(`${HOST_BASE}/state`, { cache: 'no-store', credentials: 'same-origin' }));
@@ -282,7 +322,18 @@ window.__ModuleLoader__.load({
           const data = await withTimeout(response.json());
           const snapshot = data?.bootSnapshot ?? null;
           if (snapshot !== null && typeof snapshot === 'object' && Array.isArray(snapshot.rows) && snapshot.rows.length > 0) {
-            return snapshot.rows.some((row) => row?.unreadable === true && typeof row?.code === 'number' && row.code !== 0);
+            // Only a script THIS page itself asked for can be missing from it: the boot snapshot is a
+            // single record shared by every window, so another document that reported last describes
+            // its own startup list. Correlating against this page's own frozen list keeps a 404 from
+            // a different document's addresses from being read as this page losing a plugin. A page
+            // that cannot name its own list stays quiet instead of guessing.
+            const own = ownStartupPaths();
+            if (own.size === 0) return false;
+            return snapshot.rows.some((row) => {
+              if (row === null || typeof row !== 'object' || row.unreadable !== true || typeof row.code !== 'number' || row.code === 0) return false;
+              const path = startupPathOf(row.url);
+              return path !== '' && own.has(path);
+            });
           }
         }
       } catch {
