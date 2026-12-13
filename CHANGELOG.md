@@ -1,3 +1,10 @@
+## 1.17.20
+
+- 跨窗口不再误报「缺插件，重启应用后恢复」（#26，来自 @ymtao0908-lgtm 的报告；修复来自 #27）。启动快照是全部窗口共用的一份记录，谁最后上报写谁；此前客户端拿整份快照判断，另一个窗口（如 `/mobile-access/mobile-boot/*.js`）的 404 也算到当前页头上。现在只把 `window.__DSH_BOOT__` 里本页自己真正请求过的地址算作本页缺插件，读不到自身清单的页面保持沉默。新增 `boot-gaps-cross-window.test.mjs`。
+- 认 typeof 守卫形式的 loader 别名（#28，来自 @a1980881039 的报告）。预打包插件常写 `var loader = typeof globalThis !== "undefined" ? globalThis.__ModuleLoader__ : undefined` 再 `loader.load(...)`，此前只认 `const x = window.__ModuleLoader__` 这一种形状，于是把正常注册读成「未注册」并一直拒绝启动。现在按名字最终持有的值判断：守卫的真分支、`||` / `??` / `&&` 回退都算同一个 loader；名字持有别的属性、取到 `undefined`、或由函数返回的仍然拒绝。
+- 「未注册」的拒绝文案把插件名放在地址前面：此前长 `/plugins/…` 地址会把插件名挤出一行提示。
+- 依赖：eslint 10.16.0、minimatch 11.0.10、cross-spawn 7.1.2（#21 #22 #24）。全量 75 个测试文件通过，`npm run audit` 0 error。
+
 ## 1.17.17
 
 - 已有会话里不再出现两个刷新按钮（#25，来自 @031fox-ui 的报告与最小复现）。`conversation.header.leading` 是全局槽位，提供的通用 props 是 `useSessions`，并没有 Session 作用域的 `useSession`；1.17.16 读了一个不存在的属性，于是左上副本恒渲染。现在按真实快照判断：`retainedBy.mainView > 0 && blank !== true` 时，原会话工具条已经显示，左上副本卸载。
