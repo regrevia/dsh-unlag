@@ -1966,7 +1966,7 @@ function readJsonBody(req, limit = MAX_LIST_BODY_BYTES) {
  * @param boot the startup list the page reported.
  * @returns the snapshot, or null when the table cannot answer at all.
  */
-async function captureBootSnapshot(clientModules, boot) {
+export async function captureBootSnapshot(clientModules, boot) {
   if (typeof clientModules?.fetchBundle !== 'function') return null
   const urls = []
   for (const url of Array.isArray(boot?.urls) ? boot.urls.slice(0, MAX_STARTUP_ROWS) : []) {
@@ -1991,6 +1991,13 @@ async function captureBootSnapshot(clientModules, boot) {
   const rows = []
   let bytes = 0
   for (const url of urls) {
+    if (!isModuleBundleRoute(url)) {
+      // Frozen as seen, not as missing: the table has no answer for a route it does not serve, and
+      // counting that as unreadable marks the whole snapshot incomplete, which is the same dead end
+      // the check below runs into (#30).
+      rows.push({ url, outside: true, ids: [], required: [], lazy: [] })
+      continue
+    }
     try {
       const response = await readStartupScript(clientModules, url)
       if (response?.status !== 200) {
@@ -2027,7 +2034,7 @@ async function captureBootSnapshot(clientModules, boot) {
     rev: revision,
     entries,
     rows,
-    complete: rows.length === urls.length && rows.every((row) => row.unreadable !== true && typeof row.digest === 'string'),
+    complete: rows.length === urls.length && rows.every((row) => row.unreadable !== true && (row.outside === true || typeof row.digest === 'string')),
     at: Date.now(),
   }
 }
@@ -2073,6 +2080,22 @@ function liveBootGraph(ctx) {
     log(`cannot read the startup list: ${error?.message ?? error}`)
     return null
   }
+}
+
+/**
+ * Whether an address is one the module table can speak for.
+ *
+ * `/plugins` covers both shapes the table serves: the composed bundle
+ * (`/plugins/??@local/a/client.js&rev=`) and a package's own assets. Anything else is a route the
+ * webServer answers — a plugin that injects a plain startup line through `webserver/index-inject`
+ * points at its own handler, like `/dsh-whale/widget.js` or `/__beauticode/transport.js`. Those are
+ * never served by `clientModules.fetchBundle`, which answers 404 for them by construction, so a 404
+ * from that reader says nothing about whether the next document can boot. Treating it as a refusal
+ * held a rebuild the page carried out fine (#30).
+ */
+export function isModuleBundleRoute(url) {
+  const path = startupPath(url)
+  return path === BUNDLE_ROUTE || path.startsWith(`${BUNDLE_ROUTE}/`)
 }
 
 /**
@@ -3787,7 +3810,7 @@ export async function verifyStartupRows(graph, fetchBody, rows, budgetMs = MAX_V
     // scripts tens of times.
     if (wanted.some((entry) => entry.url === url)) continue
     const request = bundleRequest(url)
-    wanted.push({ url, ids: request === null ? [] : request.ids })
+    wanted.push({ url, ids: request === null ? [] : request.ids, bundle: isModuleBundleRoute(url) })
   }
   if (wanted.length === 0) return { status: 'blocked', reason: 'list', detail: 'the startup list names no script' }
   /**
@@ -3810,6 +3833,7 @@ export async function verifyStartupRows(graph, fetchBody, rows, budgetMs = MAX_V
   const began = Date.now()
   let totalBytes = 0
   let standInRows = 0
+  let outsideRows = 0
   const shimmed = new Set()
   /**
    * Ids a stand-in module registered: the row is still answered, but the plugin behind it is gone.
@@ -3823,6 +3847,14 @@ export async function verifyStartupRows(graph, fetchBody, rows, budgetMs = MAX_V
     }
     for (const id of item.ids) if (served.has(id)) listed.add(id)
     for (const id of item.ids) if (!served.has(id)) leftOut.add(id)
+    if (item.bundle !== true) {
+      // An address the module table does not serve. This check reads the table, so it can prove
+      // nothing about such a row either way — and the 404 `fetchBundle` returns for it would hold a
+      // rebuild the next document carries out without trouble (#30). It stays a row of the list, so
+      // the bound and the dedupe above already counted it.
+      outsideRows += 1
+      continue
+    }
     let response = null
     const read = await withDeadline(() => fetchBody(item.url), budgetMs - (Date.now() - began))
     if (read.timedOut === true) {
@@ -4093,6 +4125,9 @@ export async function verifyStartupRows(graph, fetchBody, rows, budgetMs = MAX_V
     // lets the press report a real loss instead of a boot that quietly has less in it.
     ...(shimmed.size > 0 ? { shimmed: [...shimmed] } : {}),
     ...(standInRows > 0 ? { standInRows } : {}),
+    // Rows this check deliberately did not read because the table has no answer for them. Kept in
+    // the answer so a log can tell "nothing was wrong" from "part of the list was out of scope".
+    ...(outsideRows > 0 ? { outsideRows } : {}),
     scripts: bodies.map((body) => ({ url: body.url, digest: body.digest, ids: body.ids, lazy: body.lazy })),
   }
 }
