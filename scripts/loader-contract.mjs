@@ -454,8 +454,8 @@ async function runContract() {
      * A page loaded before the plugin set changed holds the startup list the shell froze then: the
      * addresses no longer answer at that revision, and the route maps each to the revision it serves
      * now. The rebuilt page is one generation. This is the press that follows every plugin update, so
-     * the check reads those frozen addresses through the shipped reader — a real 404 at the address the
-     * list named, a real answer at the mapped one — and must approve the document it composes.
+     * the check reads those frozen addresses through the shipped reader — a stale row mapped directly to the
+     * current address, with a real answer there — and must approve the document it composes.
      * Revision strings are not the evidence here: a batch row and another plugin's entry name one
      * generation under two namespaces, and comparing them refused every press after 1.14.6.
      */
@@ -474,8 +474,9 @@ async function runContract() {
     const frozen = await verifyStartup({ graph: () => graph, fetchBundle }, frozenRows)
     check('a frozen older startup list is approved after the plugin set moved on', frozen.status === 'ok', JSON.stringify(frozen).slice(0, 300))
     check(
-      'because the shipped reader asked the frozen address and then the revision that holds it',
-      staleAsked.some((one) => startupPath(one).includes(staleRev)) && staleAsked.some((one) => !startupPath(one).includes(staleRev)),
+      'each frozen row was read at the current address without requesting obsolete bytes',
+      frozenRows.every((row) => row.includes(staleRev)) && !staleAsked.some((one) => startupPath(one).includes(staleRev)) &&
+        rows.every((row) => staleAsked.some((one) => startupPath(one) === startupPath(row))),
       staleAsked.slice(0, 4).map((one) => startupPath(one)).join(' '),
     )
 
