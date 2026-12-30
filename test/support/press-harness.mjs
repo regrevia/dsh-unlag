@@ -61,7 +61,7 @@ function show(tree) {
 
 // `documentAnswers` stands for the page the press is about to enter: a rebuild walks into that
 // address, so a fake app has to say whether a page really comes up there.
-function harnessWith(sourceText, { settings = { plugins: true, page: true }, reload = { status: 'done' }, scripts = {}, openWindow = false, brokenSelector = false, stamp = '0', hold, answers = null, reportAnswers = [], lateOperation = null, revAfterReload, codeAfterReload, bootRows = rows, storageThrows = false, dispatchThrows = false, activeThrows = false, draftImages = 0, draftFiles = 0, conversation = null, sessions = null, language = 'en-US', href, switchAnswer = 'done', switchDelay = 0, stampInStore = false, verifyAnswer = { status: 'ok' }, documentAnswers = true, documentLang = null, browserLanguages = null, rebuiltMark = null, pageHtml = null, userAgent = 'Mozilla/5.0 (Macintosh) Electron/44.7.0', desktopBridge = true, manualFromMs = 6000, holdStateAfterReload = false, pageSlowPollMs = null } = {}) {
+function harnessWith(sourceText, { slot = 'conversation.session.header.utilities', settings = { plugins: true, page: true }, reload = { status: 'done' }, scripts = {}, openWindow = false, brokenSelector = false, stamp = '0', hold, answers = null, reportAnswers = [], lateOperation = null, revAfterReload, codeAfterReload, bootRows = rows, storageThrows = false, dispatchThrows = false, activeThrows = false, draftImages = 0, draftFiles = 0, conversation = null, sessions = null, language = 'en-US', href, switchAnswer = 'done', switchDelay = 0, stampInStore = false, verifyAnswer = { status: 'ok' }, documentAnswers = true, documentLang = null, browserLanguages = null, rebuiltMark = null, pageHtml = null, userAgent = 'Mozilla/5.0 (Macintosh) Electron/44.7.0', desktopBridge = true, manualFromMs = 6000, holdStateAfterReload = false, pageSlowPollMs = null } = {}) {
   const requests = []
   const navigations = []
   const current = { rev: graph.rev, code: 'c1' }
@@ -312,7 +312,7 @@ function harnessWith(sourceText, { settings = { plugins: true, page: true }, rel
     inject: (_name, register) => register(),
     register: (config, component) => {
       // Press coverage drives the original Session utility; blank-page placement has its own suite.
-      if (config.name === 'conversation.session.header.utilities') Component = component
+      if (config.name === slot) Component = component
       return component
     },
   }

@@ -1661,7 +1661,8 @@ window.__ModuleLoader__.load({
       cursor: 'pointer', // ui-copy-ignore
     };
 
-    function ReloadButton({ leading = false } = {}) {
+    const reloadLabel = zh ? "重新加载插件" : "Reload plugins"; // ui-copy-ignore
+    function ReloadButton({ pluginsOnly = false, leading = false } = {}) {
       const [hover, setHover] = React.useState(false);
       const [pending, setPending] = React.useState(false);
       const [notice, setNotice] = React.useState(null);
@@ -1934,8 +1935,8 @@ window.__ModuleLoader__.load({
             report('held', 'settings');
             return stop('blocked');
           }
-          const replace = settings.plugins;
-          const rebuild = settings.page;
+          const replace = pluginsOnly || settings.plugins;
+          const rebuild = !pluginsOnly && settings.page;
           // Nothing is switched on: the press says so instead of looking broken.
           if (!replace && !rebuild) {
             report('off');
@@ -2136,7 +2137,7 @@ window.__ModuleLoader__.load({
 
       // Both popovers open towards the page: right-aligned in a Session, left-aligned on the
       // blank page's leading edge. Otherwise a left-hand button would put its menu off-screen.
-      const overlaySide = leading ? { left: 0, right: 'auto' } : {};
+      const overlaySide = pluginsOnly ? { left: 0, right: 'auto', top: 'auto', bottom: 30 } : leading ? { left: 0, right: 'auto' } : {};
       const menuPanel = menu
         ? h('span', { style: { ...MENU_STYLE, ...overlaySide }, role: 'group', 'aria-label': COPY.menu },
             h('span', { style: { opacity: 0.7 } }, COPY.menu), // ui-copy-ignore
@@ -2151,11 +2152,11 @@ window.__ModuleLoader__.load({
               COPY.switchAgent))
         : null;
 
-      return h('span', { style: WRAP_STYLE, ref: wrap, onContextMenu: openMenu },
+      return h('span', { style: WRAP_STYLE, ref: wrap, onContextMenu: pluginsOnly ? undefined : openMenu },
         h('button', {
           type: 'button', // ui-copy-ignore
-          title: notice ?? gap ?? (zh ? `${COPY.hint}；右键设置` : `${COPY.hint}; right-click for settings`), // ui-copy-ignore
-          'aria-label': COPY.label,
+          title: notice ?? gap ?? (pluginsOnly ? reloadLabel : zh ? `${COPY.hint}；右键设置` : `${COPY.hint}; right-click for settings`), // ui-copy-ignore
+          'aria-label': pluginsOnly ? reloadLabel : COPY.label,
           style,
           onMouseEnter: () => setHover(true),
           onMouseLeave: () => setHover(false),
@@ -2262,6 +2263,13 @@ window.__ModuleLoader__.load({
           id: 'dsh-unlag:blank-session', // ui-copy-ignore
           label: () => COPY.label, // ui-copy-ignore
         }, BlankSessionReloadButton));
+        ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+          name: 'sidebar.footer.action',
+          id: 'dsh-unlag:global', // ui-copy-ignore
+          label: () => reloadLabel,
+        }, function GlobalReloadButton() {
+          return ReloadButton({ leading: true, pluginsOnly: true });
+        }));
       },
     };
   },

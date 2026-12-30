@@ -26,10 +26,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const page = await stablePage()
     const first = page.registrations.length
     page.applyAgain()
-    check('the first apply registered both header seats once', first === 2, String(first))
-    check('a second apply registers neither seat again', page.registrations.length === 2,
+    check('the first apply registered all seats once', first === 3, String(first))
+    check('a second apply registers no seat again', page.registrations.length === 3,
       page.registrations.length)
-    check('and each row is offered its button once', page.components.length === 2, page.components.length)
+    check('and each row is offered its button once', page.components.length === 3, page.components.length)
     check('and the page is not reported as freshly mounted again',
       page.reports('event=mounted') === 1, page.reports('event=mounted'))
     check('and the boot is not announced twice', page.count('/boot') === 1, page.count('/boot'))
