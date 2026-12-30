@@ -263,7 +263,7 @@ window.__ModuleLoader__.load({
         if (!response.ok) return again();
         const data = await withTimeout(response.json());
         if (data === null || typeof data !== 'object') return again();
-        return { plugins: data.plugins !== false, page: data.page !== false, agentRefresh: data.agentRefresh === true };
+        return { plugins: data.plugins !== false, page: data.page !== false, agentRefresh: data.agentRefresh === true, showSidebarButton: data.showSidebarButton !== false };
       } catch {
         return again();
       }
@@ -1679,6 +1679,15 @@ window.__ModuleLoader__.load({
       const [showRaw, setShowRaw] = React.useState(false);
       const [menu, setMenu] = React.useState(false);
       const [switches, setSwitches] = React.useState({ plugins: true, page: true, agentRefresh: false });
+      const [sidebarVisible, setSidebarVisible] = React.useState(true);
+      React.useEffect(() => {
+        if (!pluginsOnly) return;
+        let active = true;
+        readSettings().then(settings => {
+          if (active) setSidebarVisible(settings?.showSidebarButton !== false);
+        });
+        return () => { active = false; };
+      }, [pluginsOnly]);
       const wrap = React.useRef(null);
 
       /**
@@ -2152,6 +2161,7 @@ window.__ModuleLoader__.load({
               COPY.switchAgent))
         : null;
 
+      if (pluginsOnly && !sidebarVisible) return null;
       return h('span', { style: WRAP_STYLE, ref: wrap, onContextMenu: pluginsOnly ? undefined : openMenu },
         h('button', {
           type: 'button', // ui-copy-ignore

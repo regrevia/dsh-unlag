@@ -309,7 +309,8 @@ const SCHEMA = {
     5: { type: 'boolean', meta: { default: true, description: '按下刷新时重建界面' } }, // ui-copy-ignore
     7: { type: 'boolean', meta: { default: false, description: '改完文件自动刷新，不必按按钮' } }, // ui-copy-ignore
     8: { type: 'boolean', meta: { default: false, description: '允许在 Agent 里按刷新按钮' } }, // ui-copy-ignore
-    6: { type: 'object', meta: { default: {} }, dict: { reloadPlugins: 2, reloadInterface: 5, autoReload: 7, agentRefresh: 8 } }, // ui-copy-ignore
+    9: { type: 'boolean', meta: { default: true, description: '在侧栏底部显示重新加载插件按钮' } }, // ui-copy-ignore
+    6: { type: 'object', meta: { default: {} }, dict: { reloadPlugins: 2, reloadInterface: 5, autoReload: 7, agentRefresh: 8, showSidebarButton: 9 } }, // ui-copy-ignore
   },
 }
 
@@ -318,6 +319,7 @@ const FIELDS = {
   reloadPlugins: { type: 'boolean', meta: { default: true, description: '按下刷新时换掉插件代码' } },
   reloadInterface: { type: 'boolean', meta: { default: true, description: '按下刷新时重建界面' } },
   autoReload: { type: 'boolean', meta: { default: false, description: '改完文件自动刷新，不必按按钮' } },
+  showSidebarButton: { type: 'boolean', meta: { default: true, description: '在侧栏底部显示重新加载插件按钮' } },
   agentRefresh: { type: 'boolean', meta: { default: false, description: '允许在 Agent 里按刷新按钮' } },
 }
 
@@ -372,6 +374,7 @@ function settingsOf(config) {
     reloadPlugins: booleanSwitch(config, 'reloadPlugins', true),
     reloadInterface: booleanSwitch(config, 'reloadInterface', true),
     autoReload: config?.plugins === 'off' ? false : booleanSwitch(config, 'autoReload', false),
+    showSidebarButton: booleanSwitch(config, 'showSidebarButton', true),
     agentRefresh: booleanSwitch(config, 'agentRefresh', false),
   }
 }
@@ -4740,7 +4743,7 @@ function serveButton(ctx, controller, config) {
           const method = String(req?.method ?? 'GET').toUpperCase()
           if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { status: 'method' })
           const served = auditSelfServed(ctx)
-          sendJson(res, 200, { version: VERSION, code: CODE_STAMP, served, plugins: switches.plugins, page: switches.page, agentRefresh: switches.agent === true, saved: switches.saved, shim: bundleShimStatus(ctx), operation: controller.operation?.() ?? null, boot: liveBoot.current, bootSnapshot: liveBoot.snapshot })
+          sendJson(res, 200, { version: VERSION, code: CODE_STAMP, served, showSidebarButton: settingsOf(config ?? {}).showSidebarButton, plugins: switches.plugins, page: switches.page, agentRefresh: switches.agent === true, saved: switches.saved, shim: bundleShimStatus(ctx), operation: controller.operation?.() ?? null, boot: liveBoot.current, bootSnapshot: liveBoot.snapshot })
         } catch (error) {
           log(`cannot describe this copy of the plugin: ${error?.message ?? error}`)
           sendJson(res, 500, { status: 'error' })

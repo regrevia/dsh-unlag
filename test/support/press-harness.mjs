@@ -225,7 +225,9 @@ function harnessWith(sourceText, { slot = 'conversation.session.header.utilities
       if (slot >= hooks.length) hooks.push(typeof initial === 'function' ? initial() : initial)
       return [hooks[slot], (next) => { hooks[slot] = typeof next === 'function' ? next(hooks[slot]) : next }]
     },
-    useEffect() {},
+    useEffect(effect, deps) {
+      if (deps?.length === 1 && deps[0] === true && slot === 'sidebar.footer.action') effect()
+    },
     // A ref keeps one object for the life of the component, exactly as React does: a ref rebuilt
     // per render would hand a press a different guard than the click that set it.
     useRef(initial) {
