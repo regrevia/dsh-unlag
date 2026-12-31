@@ -118,11 +118,12 @@ function harnessWith(sourceText, { slot = 'conversation.session.header.utilities
         const asked = JSON.parse(String(init.body ?? '{}'))
         if (typeof asked.plugins === 'boolean') settings.plugins = asked.plugins
         if (typeof asked.page === 'boolean') settings.page = asked.page
+        if (typeof asked.showSidebarButton === 'boolean') settings.showSidebarButton = asked.showSidebarButton
         if (typeof asked.agentRefresh === 'boolean') settings.agentRefresh = asked.agentRefresh
       } catch {}
       const saved = switchAnswer !== 'unsaved'
       switchLog.push({ what: 'switches-end' })
-      return new Response(JSON.stringify({ status: 'done', plugins: settings.plugins, page: settings.page, agentRefresh: settings.agentRefresh === true, saved }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({ status: 'done', plugins: settings.plugins, page: settings.page, agentRefresh: settings.agentRefresh === true, showSidebarButton: settings.showSidebarButton !== false, saved }), { status: 200, headers: { 'content-type': 'application/json' } })
     }
     if (path.startsWith('/dsh-unlag/verify')) return new Response(JSON.stringify(verifyAnswer), { status: 200, headers: { 'content-type': 'application/json' } })
     if (path.startsWith('/dsh-unlag/report')) {

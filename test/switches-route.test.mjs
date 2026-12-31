@@ -174,6 +174,23 @@ const state = async (routes) => {
   check('a value that is not a boolean is refused', wrong.status === 400, `${wrong.status} ${wrong.body}`)
 }
 
+{
+  let routes = mount({})
+  const set = async (showSidebarButton) => {
+    const res = fakeRes()
+    const payload = JSON.stringify({ plugins: true, page: true, showSidebarButton })
+    await routes.get('/dsh-unlag/switches')(request('/dsh-unlag/switches', { payload }), res)
+    return res
+  }
+  check('the sidebar can be hidden', body(await set(false))?.showSidebarButton === false)
+  routes = mount({})
+  check('the sidebar choice survives remount', (await state(routes)).showSidebarButton === false)
+  check('invalid sidebar choice is rejected', (await set('yes')).status === 400)
+  await set(undefined)
+  check('an older client preserves the choice', (await state(routes)).showSidebarButton === false)
+  check('the sidebar can be restored', body(await set(true))?.showSidebarButton === true)
+}
+
 // --- a settings file that would never finish being read ------------------------------------------
 // The file lives in the app's home, so a pipe (or a device) can be there. Reading it happens on the
 // way to an answer and on the way to a page's first paint: a read with no end is the app not

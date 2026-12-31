@@ -4464,14 +4464,14 @@ const SWITCH_PATH = join(stateHome(), '.dsh', 'unlag-switches.json') // ui-copy-
 
 /** The settings row this plugin was started with, written down so a saved choice can tell. */
 function switchFingerprint(settings) {
-  return createHash('sha256').update(JSON.stringify({ plugins: settings.reloadPlugins, page: settings.reloadInterface, auto: settings.autoReload, agent: settings.agentRefresh })).digest('hex').slice(0, 16)
+  return createHash('sha256').update(JSON.stringify({ plugins: settings.reloadPlugins, page: settings.reloadInterface, auto: settings.autoReload, agent: settings.agentRefresh, sidebar: settings.showSidebarButton ? undefined : false })).digest('hex').slice(0, 16)
 }
 
 /** The switches a press uses: the saved menu choice when it was made against this settings row. */
 function switchesFor(config) {
   const settings = settingsOf(config ?? {})
   const fingerprint = switchFingerprint(settings)
-  const fallback = { plugins: settings.reloadPlugins, page: settings.reloadInterface, agent: settings.agentRefresh, fingerprint, saved: false }
+  const fallback = { plugins: settings.reloadPlugins, page: settings.reloadInterface, agent: settings.agentRefresh, sidebar: settings.showSidebarButton, fingerprint, saved: false }
   try {
     if (!existsSync(SWITCH_PATH)) return fallback
     // The file is in the app's home: anything can be there, including something that never ends.
@@ -4483,7 +4483,8 @@ function switchesFor(config) {
     if (typeof raw.plugins !== 'boolean' || typeof raw.page !== 'boolean') return fallback
     // A file written before the agent switch existed has no word for it: the settings row answers.
     const agent = typeof raw.agent === 'boolean' ? raw.agent : settings.agentRefresh
-    return { plugins: raw.plugins, page: raw.page, agent, fingerprint, saved: true }
+    const sidebar = typeof raw.sidebar === 'boolean' ? raw.sidebar : settings.showSidebarButton
+    return { plugins: raw.plugins, page: raw.page, agent, sidebar, fingerprint, saved: true }
   } catch {
     return fallback
   }
@@ -4493,7 +4494,7 @@ function switchesFor(config) {
 function saveSwitches(switches) {
   try {
     mkdirSync(join(stateHome(), '.dsh'), { recursive: true })
-    const body = JSON.stringify({ plugins: switches.plugins, page: switches.page, agent: switches.agent === true, fingerprint: switches.fingerprint })
+    const body = JSON.stringify({ plugins: switches.plugins, page: switches.page, agent: switches.agent === true, sidebar: switches.sidebar, fingerprint: switches.fingerprint })
     const temporary = `${SWITCH_PATH}.${process.pid}.tmp`
     writeFileSync(temporary, body)
     renameSync(temporary, SWITCH_PATH)
@@ -4743,7 +4744,7 @@ function serveButton(ctx, controller, config) {
           const method = String(req?.method ?? 'GET').toUpperCase()
           if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { status: 'method' })
           const served = auditSelfServed(ctx)
-          sendJson(res, 200, { version: VERSION, code: CODE_STAMP, served, showSidebarButton: settingsOf(config ?? {}).showSidebarButton, plugins: switches.plugins, page: switches.page, agentRefresh: switches.agent === true, saved: switches.saved, shim: bundleShimStatus(ctx), operation: controller.operation?.() ?? null, boot: liveBoot.current, bootSnapshot: liveBoot.snapshot })
+          sendJson(res, 200, { version: VERSION, code: CODE_STAMP, served, plugins: switches.plugins, page: switches.page, agentRefresh: switches.agent === true, showSidebarButton: switches.sidebar, saved: switches.saved, shim: bundleShimStatus(ctx), operation: controller.operation?.() ?? null, boot: liveBoot.current, bootSnapshot: liveBoot.snapshot })
         } catch (error) {
           log(`cannot describe this copy of the plugin: ${error?.message ?? error}`)
           sendJson(res, 500, { status: 'error' })
@@ -4997,12 +4998,15 @@ function serveButton(ctx, controller, config) {
           const agent = body.agentRefresh
           if (typeof plugins !== 'boolean' || typeof page !== 'boolean') return sendJson(res, 400, { status: 'body' })
           if (agent !== undefined && typeof agent !== 'boolean') return sendJson(res, 400, { status: 'body' })
+          const sidebar = body.showSidebarButton
+          if (sidebar !== undefined && typeof sidebar !== 'boolean') return sendJson(res, 400, { status: 'body' })
+          if (sidebar !== undefined) switches.sidebar = sidebar
           switches.plugins = plugins
           switches.page = page
           if (agent !== undefined) switches.agent = agent
           switches.saved = saveSwitches(switches)
           log(`the button switches were changed: plugins=${plugins ? 'on' : 'off'} page=${page ? 'on' : 'off'} agent=${switches.agent === true ? 'on' : 'off'}`)
-          sendJson(res, 200, { status: 'done', plugins: switches.plugins, page: switches.page, agentRefresh: switches.agent === true, saved: switches.saved })
+          sendJson(res, 200, { status: 'done', plugins: switches.plugins, page: switches.page, agentRefresh: switches.agent === true, showSidebarButton: switches.sidebar, saved: switches.saved })
         } catch (error) {
           log(`cannot change the button switches: ${error?.message ?? error}`)
           sendJson(res, 500, { status: 'error' })

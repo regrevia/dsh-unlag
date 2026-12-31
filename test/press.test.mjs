@@ -828,21 +828,21 @@ for (const [label, options] of [
   }
   const h = harness()
   const view = await h.openMenu()
-  check('the menu offers the agent switch beside the other two', labels(view) === 'Replace plugin code|Rebuild page|Agents may refresh on their own', labels(view))
-  check('and it is off unless the app says otherwise', boxes(view).join('|') === 'true|true|false', boxes(view).join('|'))
+  check('the menu offers the agent switch beside the other two', labels(view) === 'Replace plugin code|Rebuild page|Agents may refresh on their own|Show sidebar reload button', labels(view))
+  check('and it is off unless the app says otherwise', boxes(view).join('|') === 'true|true|false|true', boxes(view).join('|'))
   const written = await h.toggle(2)
   const sent = h.requests.find((request) => request.path.startsWith('/dsh-unlag/switches'))
   const body = JSON.parse(sent?.init?.body ?? '{}')
-  check('changing it writes all three switches, the agent one on', body.agentRefresh === true && body.plugins === true && body.page === true, sent?.init?.body)
-  check('and the row shows the answered state at once', boxes(written).join('|') === 'true|true|true', boxes(written).join('|'))
+  check('changing it writes all four switches, the agent one on', body.agentRefresh === true && body.plugins === true && body.page === true, sent?.init?.body)
+  check('and the row shows the answered state at once', boxes(written).join('|') === 'true|true|true|true', boxes(written).join('|'))
   const refused = harness({ switchAnswer: 'error' })
   await refused.openMenu()
   const kept = await refused.toggle(2)
-  check('a refused agent write leaves the row off', boxes(kept).join('|') === 'true|true|false', boxes(kept).join('|'))
+  check('a refused agent write leaves the row off', boxes(kept).join('|') === 'true|true|false|true', boxes(kept).join('|'))
   check('and the page says the settings did not change', refused.notice() === 'Settings not changed; try again later', String(refused.notice()))
   const zhPage = harness({ language: 'zh-CN' })
   const zhView = await zhPage.openMenu()
-  check('the Chinese menu names the agent switch in Chinese', labels(zhView) === '换掉插件代码|重建页面|Agent 可以自己刷新', labels(zhView))
+  check('the Chinese menu names the agent switch in Chinese', labels(zhView) === '换掉插件代码|重建页面|Agent 可以自己刷新|显示侧栏刷新按钮', labels(zhView))
 }
 
 // --- the shell ships `lang="en"` and syncs it late: the menu still speaks the interface's language
@@ -859,13 +859,13 @@ for (const [label, options] of [
   }
   const chineseShell = harness({ language: 'zh-CN', documentLang: 'en' })
   const view = await chineseShell.openMenu()
-  check('a shell that has not synced lang falls back to the browser language', labels(view) === '换掉插件代码|重建页面|Agent 可以自己刷新', labels(view))
+  check('a shell that has not synced lang falls back to the browser language', labels(view) === '换掉插件代码|重建页面|Agent 可以自己刷新|显示侧栏刷新按钮', labels(view))
   const syncedChinese = harness({ language: 'en-US', documentLang: 'zh-CN' })
-  check('a synced document language beats the browser language', labels(await syncedChinese.openMenu()) === '换掉插件代码|重建页面|Agent 可以自己刷新')
+  check('a synced document language beats the browser language', labels(await syncedChinese.openMenu()) === '换掉插件代码|重建页面|Agent 可以自己刷新|显示侧栏刷新按钮')
   const otherShell = harness({ language: 'de-DE', documentLang: 'en', browserLanguages: ['de-DE', 'zh-CN'] })
-  check('a browser whose first language is not Chinese stays in English', labels(await otherShell.openMenu()) === 'Replace plugin code|Rebuild page|Agents may refresh on their own', labels(await otherShell.openMenu()))
+  check('a browser whose first language is not Chinese stays in English', labels(await otherShell.openMenu()) === 'Replace plugin code|Rebuild page|Agents may refresh on their own|Show sidebar reload button', labels(await otherShell.openMenu()))
   const japaneseShell = harness({ language: 'en-US', documentLang: 'ja-JP' })
-  check('a document in another language is not turned into Chinese', labels(await japaneseShell.openMenu()) === 'Replace plugin code|Rebuild page|Agents may refresh on their own', labels(await japaneseShell.openMenu()))
+  check('a document in another language is not turned into Chinese', labels(await japaneseShell.openMenu()) === 'Replace plugin code|Rebuild page|Agents may refresh on their own|Show sidebar reload button', labels(await japaneseShell.openMenu()))
 }
 
 console.log(out.join('\n'))
